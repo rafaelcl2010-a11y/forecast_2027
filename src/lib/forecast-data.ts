@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from 'drizzle-orm';
+﻿import { asc, eq, gt } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { fichaTecnica, planejamentoMensal } from '@/db/schema';
@@ -12,13 +12,22 @@ import {
 export type ForecastData = {
   /** Mês consultado (YYYY-MM). */
   mes: string;
-  /** Itens já no formato aceito pelo motor de cálculo (dados puros, serializáveis). */
+  /** Itens no formato aceito pelo motor de cálculo (dados puros, serializáveis). */
   itens: ForecastItemInput[];
   /** Consolidação calculada pelo motor. */
   resumo: ForecastSummary;
   /** Indica se não havia registros para o mês. */
   vazio: boolean;
 };
+
+function toFiniteNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.replace(',', '.'));
+    return Number.isFinite(n) ? n : fallback;
+  }
+  return fallback;
+}
 
 /**
  * Meses disponíveis no banco, ordenados (YYYY-MM).
@@ -37,69 +46,106 @@ export async function getMesesDisponiveis(): Promise<string[]> {
 /**
  * Busca o planejamento do mês cruzado com a ficha técnica e passa os dados
  * pelo motor de cálculo puro. Consulta executada apenas no servidor.
+ *
+ * Inclui TODOS os artigos da ficha_tecnica: os que não têm planejamento no mês
+ * entram com qtdTeares=0 e defaults do mês (permitindo simular sua entrada).
  */
 export async function getForecastDoMes(mes: string): Promise<ForecastData> {
-  const rows = await db
-    .select({
-      // planejamento_mensal
-      mesPlanejamento: planejamentoMensal.mes,
-      codigoArtigo: planejamentoMensal.codigoArtigo,
-      qtdTeares: planejamentoMensal.qtdTeares,
-      diasOperacao: planejamentoMensal.diasOperacao,
-      horasNominaisTear: planejamentoMensal.horasNominaisTear,
-      horasSetupTotal: planejamentoMensal.horasSetupTotal,
-      eficienciaPrevistaPct: planejamentoMensal.eficienciaPrevistaPct,
-      // ficha_tecnica
-      nomeArtigo: fichaTecnica.nomeArtigo,
-      rpmPadrao: fichaTecnica.rpmPadrao,
-      batidasPorMetro: fichaTecnica.batidasPorMetro,
-      fioUrdumeTipo: fichaTecnica.fioUrdumeTipo,
-      consumoUrdumeKgM: fichaTecnica.consumoUrdumeKgM,
-      fioTramaTipo: fichaTecnica.fioTramaTipo,
-      consumoTramaKgM: fichaTecnica.consumoTramaKgM,
-      perdaPrevistaPct: fichaTecnica.perdaPrevistaPct,
-    })
-    .from(planejamentoMensal)
-    .innerJoin(
-      fichaTecnica,
-      eq(planejamentoMensal.codigoArtigo, fichaTecnica.codigoArtigo),
-    )
-    .where(
-      and(
-        eq(planejamentoMensal.mes, mes),
-        gt(planejamentoMensal.qtdTeares, 0),
-      ),
-    )
-    .orderBy(asc(planejamentoMensal.codigoArtigo));
+  const [fichas, planosMes] = await Promise.all([
+    db
+      .select({
+        codigoArtigo: fichaTecnica.codigoArtigo,
+        nomeArtigo: fichaTecnica.nomeArtigo,
+        rpmPadrao: fichaTecnica.rpmPadrao,
+        batidasPorMetro: fichaTecnica.batidasPorMetro,
+        fioUrdumeTipo: fichaTecnica.fioUrdumeTipo,
+        consumoUrdumeKgM: fichaTecnica.consumoUrdumeKgM,
+        fioTramaTipo: fichaTecnica.fioTramaTipo,
+        consumoTramaKgM: fichaTecnica.consumoTramaKgM,
+        perdaPrevistaPct: fichaTecnica.perdaPrevistaPct,
+      })
+      .from(fichaTecnica)
+      .orderBy(asc(fichaTecnica.codigoArtigo)),
+    db
+      .select({
+        mes: planejamentoMensal.mes,
+        codigoArtigo: planejamentoMensal.codigoArtigo,
+        qtdTeares: planejamentoMensal.qtdTeares,
+        diasOperacao: planejamentoMensal.diasOperacao,
+        horasNominaisTear: planejamentoMensal.horasNominaisTear,
+        horasSetupTotal: planejamentoMensal.horasSetupTotal,
+        eficienciaPrevistaPct: planejamentoMensal.eficienciaPrevistaPct,
+      })
+      .from(planejamentoMensal)
+      .where(eq(planejamentoMensal.mes, mes)),
+  ]);
 
-  const itens = rows.map((row) =>
-    fromDbRows(
-      {
-        codigoArtigo: row.codigoArtigo,
-        nomeArtigo: row.nomeArtigo,
-        rpmPadrao: row.rpmPadrao,
-        batidasPorMetro: row.batidasPorMetro,
-        fioUrdumeTipo: row.fioUrdumeTipo,
-        consumoUrdumeKgM: row.consumoUrdumeKgM,
-        fioTramaTipo: row.fioTramaTipo,
-        consumoTramaKgM: row.consumoTramaKgM,
-        perdaPrevistaPct: row.perdaPrevistaPct,
-      },
-      {
-        mes: row.mesPlanejamento,
-        codigoArtigo: row.codigoArtigo,
-        diasOperacao: row.diasOperacao,
-        qtdTeares: row.qtdTeares,
-        horasNominaisTear: row.horasNominaisTear,
-        horasSetupTotal: row.horasSetupTotal,
-        eficienciaPrevistaPct: row.eficienciaPrevistaPct,
-      },
-    ),
-  );
+  const planoPorArtigo = new Map(planosMes.map((p) => [p.codigoArtigo, p]));
 
-  // O motor é puro; reutilizamos a consolidação para manter uma única fonte
-  // de verdade entre a página, a simulação e a exportação.
+  // Defaults do mês derivados dos registros existentes (para artigos sem plano).
+  const planosAtivos = planosMes.filter((p) => toFiniteNumber(p.qtdTeares) > 0);
+  const basePlanos = planosAtivos.length > 0 ? planosAtivos : planosMes;
+  const defaultDiasOperacao =
+    basePlanos.find((p) => p.diasOperacao !== null && p.diasOperacao !== undefined)
+      ?.diasOperacao ?? null;
+  const defaultHorasNominaisTear =
+    basePlanos.find((p) => p.horasNominaisTear !== null && p.horasNominaisTear !== undefined)
+      ?.horasNominaisTear ?? 18.583333;
+  const defaultHorasSetupTotal = 0;
+  const defaultEficienciaPrevistaPct =
+    basePlanos.find(
+      (p) => p.eficienciaPrevistaPct !== null && p.eficienciaPrevistaPct !== undefined,
+    )?.eficienciaPrevistaPct ?? 0;
+
+  const itens: ForecastItemInput[] = fichas.map((ficha) => {
+    const plan = planoPorArtigo.get(ficha.codigoArtigo);
+    if (plan) {
+      return fromDbRows(
+        {
+          codigoArtigo: ficha.codigoArtigo,
+          nomeArtigo: ficha.nomeArtigo,
+          rpmPadrao: ficha.rpmPadrao,
+          batidasPorMetro: ficha.batidasPorMetro,
+          fioUrdumeTipo: ficha.fioUrdumeTipo,
+          consumoUrdumeKgM: ficha.consumoUrdumeKgM,
+          fioTramaTipo: ficha.fioTramaTipo,
+          consumoTramaKgM: ficha.consumoTramaKgM,
+          perdaPrevistaPct: ficha.perdaPrevistaPct,
+        },
+        {
+          mes,
+          codigoArtigo: ficha.codigoArtigo,
+          diasOperacao: plan.diasOperacao,
+          qtdTeares: plan.qtdTeares,
+          horasNominaisTear: plan.horasNominaisTear,
+          horasSetupTotal: plan.horasSetupTotal,
+          eficienciaPrevistaPct: plan.eficienciaPrevistaPct,
+        },
+      );
+    }
+
+    // Artigo da ficha técnica sem planejamento no mês: entra zerado para simulação.
+    return {
+      codigoArtigo: ficha.codigoArtigo,
+      nomeArtigo: ficha.nomeArtigo ?? null,
+      mes,
+      diasOperacao: defaultDiasOperacao,
+      qtdTeares: 0,
+      horasNominaisTear: toFiniteNumber(defaultHorasNominaisTear, 18.583333),
+      horasSetupTotal: toFiniteNumber(defaultHorasSetupTotal, 0),
+      eficienciaPrevistaPct: toFiniteNumber(defaultEficienciaPrevistaPct, 0),
+      rpmPadrao: toFiniteNumber(ficha.rpmPadrao),
+      batidasPorMetro: toFiniteNumber(ficha.batidasPorMetro),
+      fioUrdumeTipo: ficha.fioUrdumeTipo ?? null,
+      consumoUrdumeKgM: toFiniteNumber(ficha.consumoUrdumeKgM),
+      fioTramaTipo: ficha.fioTramaTipo ?? null,
+      consumoTramaKgM: toFiniteNumber(ficha.consumoTramaKgM),
+      perdaPrevistaPct: toFiniteNumber(ficha.perdaPrevistaPct),
+    };
+  });
+
+  // O motor é puro; a consolidação filtra qtdTeares>0 internamente.
   const resumo = consolidarForecast(itens);
 
-  return { mes, itens, resumo, vazio: itens.length === 0 };
+  return { mes, itens, resumo, vazio: resumo.itens.length === 0 };
 }

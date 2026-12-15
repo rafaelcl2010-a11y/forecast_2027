@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 
 import {
   CAPACIDADE_TOTAL_TEARES,
@@ -27,7 +27,7 @@ const baseItem: ForecastItemInput = {
 };
 
 describe('calcularItemForecast', () => {
-  it('calcula cenÃ¡rio mensal padrÃ£o (diasOperacao=20, 18.583333h/dia) com setup, eficiÃªncia e perda', () => {
+  it('calcula cenário mensal padrão (diasOperacao=20, 18.583333h/dia) com setup, eficiência e perda', () => {
     const r = calcularItemForecast(baseItem);
 
     // horasNominaisTotal = 2 teares * 20 dias * 18.583333 h/dia = 743.33332
@@ -52,7 +52,7 @@ describe('calcularItemForecast', () => {
     expect(r.avisos).toEqual([]);
   });
 
-  it('calcula cenÃ¡rio diÃ¡rio com diasOperacao=1 (sem multiplicar por dias extras)', () => {
+  it('calcula cenário diário com diasOperacao=1 (sem multiplicar por dias extras)', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 1,
@@ -74,7 +74,7 @@ describe('calcularItemForecast', () => {
     expect(r.avisos).toEqual([]);
   });
 
-  it('calcula cenÃ¡rio mensal completo com diasOperacao=21', () => {
+  it('calcula cenário mensal completo com diasOperacao=21', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 2,
@@ -96,7 +96,7 @@ describe('calcularItemForecast', () => {
     expect(r.metrosPrevistos).toBeCloseTo((esperadoNominal * 60 * 100) / 10, 1);
   });
 
-  it('nÃ£o gera horas negativas quando setup >= horas nominais (zera produÃ§Ã£o)', () => {
+  it('não gera horas negativas quando setup >= horas nominais (zera produção)', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 1,
@@ -114,7 +114,7 @@ describe('calcularItemForecast', () => {
     expect(r.avisos.some((a) => a.includes('Setup maior ou igual'))).toBe(true);
   });
 
-  it('zera horas e avisa quando setup Ã© exatamente igual Ã s horas nominais', () => {
+  it('zera horas e avisa quando setup é exatamente igual às horas nominais', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 2,
@@ -128,7 +128,7 @@ describe('calcularItemForecast', () => {
     expect(r.avisos.some((a) => a.includes('Setup maior ou igual'))).toBe(true);
   });
 
-  it('zera horas nominais e avisa quando diasOperacao Ã© 0 com teares alocados', () => {
+  it('zera horas nominais e avisa quando diasOperacao é 0 com teares alocados', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 2,
@@ -145,7 +145,7 @@ describe('calcularItemForecast', () => {
     ).toBe(true);
   });
 
-  it('zera horas nominais e avisa quando diasOperacao nÃ£o Ã© informado com teares alocados', () => {
+  it('zera horas nominais e avisa quando diasOperacao não é informado com teares alocados', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 1,
@@ -160,7 +160,7 @@ describe('calcularItemForecast', () => {
     ).toBe(true);
   });
 
-  it('nÃ£o avisa sobre dias=0 quando nÃ£o hÃ¡ teares alocados', () => {
+  it('não avisa sobre dias=0 quando não há teares alocados', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 0,
@@ -173,7 +173,7 @@ describe('calcularItemForecast', () => {
     expect(r.avisos).toEqual([]);
   });
 
-  it('avisa quando hÃ¡ setup Ã³rfÃ£o (zero teares / zero horas nominais)', () => {
+  it('avisa quando há setup órfão (zero teares / zero horas nominais)', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 0,
@@ -186,7 +186,7 @@ describe('calcularItemForecast', () => {
     expect(r.avisos.some((a) => a.includes('Setup maior ou igual'))).toBe(true);
   });
 
-  it('protege divisÃ£o por zero quando batidasPorMetro Ã© 0', () => {
+  it('protege divisão por zero quando batidasPorMetro é 0', () => {
     const r = calcularItemForecast({ ...baseItem, batidasPorMetro: 0 });
     expect(r.metrosPrevistos).toBe(0);
     expect(r.consumoTotalFioKg).toBe(0);
@@ -194,13 +194,13 @@ describe('calcularItemForecast', () => {
     expect(r.avisos.some((a) => a.toLowerCase().includes('batidaspormetro'))).toBe(true);
   });
 
-  it('trata batidasPorMetro negativa como invÃ¡lida (nÃ£o divide)', () => {
+  it('trata batidasPorMetro negativa como inválida (não divide)', () => {
     const r = calcularItemForecast({ ...baseItem, batidasPorMetro: -5 });
     expect(r.metrosPrevistos).toBe(0);
     expect(r.avisos.some((a) => a.toLowerCase().includes('batidaspormetro'))).toBe(true);
   });
 
-  it('limita a 100% eficiÃªncia e perda acima do contrato e avisa', () => {
+  it('limita a 100% eficiência e perda acima do contrato e avisa', () => {
     const r = calcularItemForecast({
       ...baseItem,
       eficienciaPrevistaPct: 150,
@@ -208,11 +208,11 @@ describe('calcularItemForecast', () => {
     });
     expect(r.eficienciaPrevistaPct).toBe(100);
     expect(r.perdaPrevistaPct).toBe(100);
-    expect(r.avisos.some((a) => a.includes('EficiÃªncia prevista acima de 100%'))).toBe(true);
+    expect(r.avisos.some((a) => a.includes('prevista acima de 100%'))).toBe(true);
     expect(r.avisos.some((a) => a.includes('Perda prevista acima de 100%'))).toBe(true);
   });
 
-  it('lida com valores nulos/strings numÃ©ricas sem quebrar', () => {
+  it('lida com valores nulos/strings numéricas sem quebrar', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: '3' as unknown as number,
@@ -227,7 +227,7 @@ describe('calcularItemForecast', () => {
     expect(r.pontosPrevistos).toBeGreaterThan(0);
   });
 
-  it('trata nulls explÃ­citos como zero sem NaN', () => {
+  it('trata nulls explícitos como zero sem NaN', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: null as unknown as number,
@@ -241,6 +241,84 @@ describe('calcularItemForecast', () => {
     expect(Number.isNaN(r.metrosPrevistos)).toBe(false);
     expect(Number.isNaN(r.horasNominaisTotal)).toBe(false);
     expect(r.horasTrabalhadas).toBe(0);
+  });
+
+  it('simula artigo da ficha técnica antes zerado ao alocar teares (entrada no mês)', () => {
+    const r = calcularItemForecast({
+      ...baseItem,
+      codigoArtigo: 'NOVO',
+      qtdTeares: 1, // antes era 0 no mês, agora simulado
+      diasOperacao: 20,
+      horasNominaisTear: 18.583333,
+      horasSetupTotal: 0,
+      eficienciaPrevistaPct: 80,
+      rpmPadrao: 500,
+      batidasPorMetro: 10,
+      consumoUrdumeKgM: 0.1,
+      consumoTramaKgM: 0.2,
+      perdaPrevistaPct: 5,
+    });
+
+    expect(r.horasNominaisTotal).toBeCloseTo(1 * 20 * 18.583333, 4);
+    expect(r.horasTrabalhadas).toBeCloseTo(1 * 20 * 18.583333, 4);
+    expect(r.metrosPrevistos).toBeGreaterThan(0);
+    expect(r.consumoTotalFioKg).toBeGreaterThan(0);
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('recalcula corretamente ao mudar horas nominais para 3 turnos (24 h/dia)', () => {
+    const base = calcularItemForecast({
+      ...baseItem,
+      qtdTeares: 1,
+      diasOperacao: 20,
+      horasNominaisTear: 18.583333,
+      horasSetupTotal: 0,
+      eficienciaPrevistaPct: 100,
+      rpmPadrao: 100,
+      batidasPorMetro: 10,
+      consumoUrdumeKgM: 1,
+      consumoTramaKgM: 1,
+      perdaPrevistaPct: 0,
+    });
+    const tresTurnos = calcularItemForecast({
+      ...baseItem,
+      qtdTeares: 1,
+      diasOperacao: 20,
+      horasNominaisTear: 24,
+      horasSetupTotal: 0,
+      eficienciaPrevistaPct: 100,
+      rpmPadrao: 100,
+      batidasPorMetro: 10,
+      consumoUrdumeKgM: 1,
+      consumoTramaKgM: 1,
+      perdaPrevistaPct: 0,
+    });
+
+    expect(base.horasNominaisTotal).toBeCloseTo(20 * 18.583333, 4);
+    expect(tresTurnos.horasNominaisTotal).toBeCloseTo(20 * 24, 4);
+    expect(tresTurnos.horasTrabalhadas).toBeCloseTo(480, 4);
+    expect(tresTurnos.metrosPrevistos).toBeGreaterThan(base.metrosPrevistos);
+    expect(tresTurnos.metrosPrevistos).toBeCloseTo((480 * 60 * 100) / 10, 2);
+    expect(tresTurnos.consumoTotalFioKg).toBeCloseTo(tresTurnos.metrosPrevistos * 2, 2);
+    expect(tresTurnos.avisos).toEqual([]);
+  });
+
+  it('não gera NaN/negativos com horas nominais decimais e setup alto em 3 turnos', () => {
+    const r = calcularItemForecast({
+      ...baseItem,
+      qtdTeares: 2,
+      diasOperacao: 22,
+      horasNominaisTear: 22.5,
+      horasSetupTotal: 10,
+      eficienciaPrevistaPct: 90,
+    });
+    expect(Number.isFinite(r.horasNominaisTotal)).toBe(true);
+    expect(Number.isFinite(r.horasTrabalhadas)).toBe(true);
+    expect(Number.isFinite(r.metrosPrevistos)).toBe(true);
+    expect(Number.isFinite(r.consumoTotalFioKg)).toBe(true);
+    expect(r.horasNominaisTotal).toBeCloseTo(2 * 22 * 22.5, 4);
+    expect(r.horasTrabalhadas).toBeCloseTo(2 * 22 * 22.5 - 10, 4);
+    expect(r.horasTrabalhadas).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -310,7 +388,7 @@ describe('agregarConsumoPorTipoFio', () => {
 });
 
 describe('consolidarForecast', () => {
-  it('consolida mÃºltiplos artigos, compara com capacidade de 43 teares e calcula eficiÃªncia ponderada', () => {
+  it('consolida múltiplos artigos, compara com capacidade de 43 teares e calcula eficiência ponderada', () => {
     const itens: ForecastItemInput[] = [
       { ...baseItem, codigoArtigo: 'A', qtdTeares: 10, diasOperacao: 20, horasNominaisTear: 5, horasSetupTotal: 0, eficienciaPrevistaPct: 80, rpmPadrao: 100, batidasPorMetro: 10, consumoUrdumeKgM: 1, consumoTramaKgM: 1, perdaPrevistaPct: 0 },
       { ...baseItem, codigoArtigo: 'B', qtdTeares: 20, diasOperacao: 20, horasNominaisTear: 5, horasSetupTotal: 0, eficienciaPrevistaPct: 90, rpmPadrao: 100, batidasPorMetro: 10, consumoUrdumeKgM: 1, consumoTramaKgM: 1, perdaPrevistaPct: 0 },
@@ -334,7 +412,7 @@ describe('consolidarForecast', () => {
     // C: 6_300_000/100 = 63_000
     expect(resumo.totalPontosPrevistos).toBeCloseTo(219_000, 0);
 
-    // EficiÃªncia mÃ©dia ponderada por PONTOS (nÃ£o Ã© a mÃ©dia simples)
+    // Eficiência média ponderada por PONTOS (não é a média simples)
     const expectedPondPontos = (80 * 4_800_000 + 90 * 10_800_000 + 70 * 6_300_000) / 21_900_000;
     expect(resumo.eficienciaMediaPonderadaPorPontosPct).toBeCloseTo(expectedPondPontos, 6);
 
@@ -367,7 +445,7 @@ describe('consolidarForecast', () => {
     expect(resumoCustom.saldoTeares).toBe(-6);
   });
 
-  it('mantÃ©m precisÃ£o de 6 casas decimais nos resultados', () => {
+  it('mantém precisão de 6 casas decimais nos resultados', () => {
     const r = calcularItemForecast({
       ...baseItem,
       qtdTeares: 1,
@@ -418,6 +496,27 @@ describe('consolidarForecast', () => {
     expect(comZerado.consumoPorTipoFio).toEqual(apenasAtivo.consumoPorTipoFio);
   });
 
+  it('inclui artigo antes zerado quando simulado com teares > 0 (catálogo ficha técnica)', () => {
+    const ativo: ForecastItemInput = { ...baseItem, codigoArtigo: 'ATIVO', qtdTeares: 2 };
+    const antesZeradoAgoraSimulado: ForecastItemInput = {
+      ...baseItem,
+      codigoArtigo: 'NOVO-DA-FICHA',
+      qtdTeares: 3,
+      diasOperacao: 20,
+      horasNominaisTear: 24,
+      horasSetupTotal: 0,
+      eficienciaPrevistaPct: 85,
+    };
+
+    const resumo = consolidarForecast([ativo, antesZeradoAgoraSimulado]);
+    expect(resumo.itens.map((i) => i.codigoArtigo).sort()).toEqual(['ATIVO', 'NOVO-DA-FICHA']);
+    expect(resumo.tearesAlocados).toBe(5);
+    // horas do novo: 3 * 20 * 24 = 1440
+    const novo = resumo.itens.find((i) => i.codigoArtigo === 'NOVO-DA-FICHA');
+    expect(novo?.horasNominaisTotal).toBeCloseTo(1440, 4);
+    expect(novo?.horasTrabalhadas).toBeCloseTo(1440, 4);
+  });
+
   it('retorna planejamento vazio quando todos os artigos estão zerados', () => {
     const resumo = consolidarForecast([
       { ...baseItem, codigoArtigo: 'ZERADO-A', qtdTeares: 0, horasSetupTotal: 8 },
@@ -435,7 +534,7 @@ describe('consolidarForecast', () => {
     expect(resumo.consumoPorTipoFio).toEqual([]);
   });
 
-  it('retorna resumo zerado e eficiÃªncias nulas quando nÃ£o hÃ¡ itens', () => {
+  it('retorna resumo zerado e eficiências nulas quando não há itens', () => {
     const resumo = consolidarForecast([]);
     expect(resumo.tearesAlocados).toBe(0);
     expect(resumo.totalPontosPrevistos).toBe(0);
@@ -444,7 +543,7 @@ describe('consolidarForecast', () => {
     expect(resumo.consumoPorTipoFio).toEqual([]);
   });
 
-  it('agrega consumo por tipo de fio no consolidado mensal (mÃºltiplos artigos)', () => {
+  it('agrega consumo por tipo de fio no consolidado mensal (múltiplos artigos)', () => {
     const itens: ForecastItemInput[] = [
       { ...baseItem, codigoArtigo: 'A', fioUrdumeTipo: '150', fioTramaTipo: '46038', qtdTeares: 1, diasOperacao: 1, horasNominaisTear: 100, horasSetupTotal: 0, eficienciaPrevistaPct: 100, rpmPadrao: 100, batidasPorMetro: 10, consumoUrdumeKgM: 1, consumoTramaKgM: 2, perdaPrevistaPct: 0 },
       { ...baseItem, codigoArtigo: 'B', fioUrdumeTipo: '150', fioTramaTipo: '46042', qtdTeares: 1, diasOperacao: 1, horasNominaisTear: 100, horasSetupTotal: 0, eficienciaPrevistaPct: 100, rpmPadrao: 100, batidasPorMetro: 10, consumoUrdumeKgM: 1, consumoTramaKgM: 3, perdaPrevistaPct: 0 },

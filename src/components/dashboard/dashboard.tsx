@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -72,23 +72,27 @@ export function Dashboard({ meses, data }: DashboardProps) {
   const [simulacaoAberta, setSimulacaoAberta] = useState(false);
   const [mensagem, setMensagem] = useState('');
 
-  const itensAtivos = useMemo(
-    () => data.itens.filter((item) => Number(item.qtdTeares) > 0),
-    [data.itens],
-  );
+  // Itens base para simulação: catálogo completo da ficha técnica (inclui zerados no mês).
+  const itensBase = data.itens;
 
   const itensAjustados: ForecastItemInput[] = useMemo(
     () =>
-      itensAtivos.map((item) => ({
+      itensBase.map((item) => ({
         ...item,
         ...(ajustes[item.codigoArtigo] ?? {}),
       })),
-    [itensAtivos, ajustes],
+    [itensBase, ajustes],
   );
 
   const resumo = useMemo(
     () => consolidarForecast(itensAjustados),
     [itensAjustados],
+  );
+
+  // Itens ativos originais (para rótulos como turno do mês).
+  const itensAtivosOriginais = useMemo(
+    () => data.itens.filter((item) => Number(item.qtdTeares) > 0),
+    [data.itens],
   );
 
   const temSimulacao = Object.keys(ajustes).length > 0;
@@ -138,7 +142,7 @@ export function Dashboard({ meses, data }: DashboardProps) {
       { horasDiarias: number; diasOperacao: number; teares: number }
     >();
 
-    for (const item of itensAtivos) {
+    for (const item of itensAtivosOriginais) {
       const horasDiarias = Number(item.horasNominaisTear);
       const diasOperacao = Number(item.diasOperacao);
       const teares = Number(item.qtdTeares);
@@ -170,7 +174,7 @@ export function Dashboard({ meses, data }: DashboardProps) {
             a.horasDiarias * a.diasOperacao,
       )[0] ?? null
     );
-  }, [itensAtivos]);
+  }, [itensAtivosOriginais]);
 
   const exportarCsv = useCallback(() => {
     const cabecalho = [
@@ -179,7 +183,8 @@ export function Dashboard({ meses, data }: DashboardProps) {
       'Artigo',
       'Teares',
       'Dias de operação',
-      'Horas nominais',
+      'Horas nominais/dia (tear)',
+      'Horas nominais totais',
       'Setup (h)',
       'Horas trabalhadas',
       'Eficiência (%)',
@@ -199,6 +204,7 @@ export function Dashboard({ meses, data }: DashboardProps) {
         item.diasOperacao === null || item.diasOperacao === undefined
           ? csvTexto('')
           : csvNumero(item.diasOperacao, 0),
+        csvNumero(item.horasNominaisTear, 6),
         csvNumero(item.horasNominaisTotal, 6),
         csvNumero(item.horasSetupTotal, 6),
         csvNumero(item.horasTrabalhadas, 6),
@@ -216,6 +222,7 @@ export function Dashboard({ meses, data }: DashboardProps) {
       csvTexto(''),
       csvTexto(''),
       csvNumero(resumo.tearesAlocados, 0),
+      csvTexto(''),
       csvTexto(''),
       csvNumero(resumo.totalHorasNominais, 6),
       csvNumero(resumo.totalHorasSetup, 6),
@@ -599,7 +606,7 @@ export function Dashboard({ meses, data }: DashboardProps) {
       <ForecastTable itens={resumo.itens} resumo={resumo} />
 
       <SimulationDialog
-        itens={itensAtivos}
+        itens={itensBase}
         ajustes={ajustes}
         open={simulacaoAberta}
         onOpenChange={setSimulacaoAberta}
