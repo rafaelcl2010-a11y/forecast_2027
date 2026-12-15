@@ -3,6 +3,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { getForecastDoMes, getMesesDisponiveis } from '@/lib/forecast-data';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
 
 type HomeProps = {
   searchParams: Promise<{ mes?: string | string[] }>;

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
 import path from 'node:path';
-import { and, eq, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as xlsx from 'xlsx';
@@ -310,6 +310,24 @@ async function main() {
       }
     });
     console.log(`OK planejamento_mensal sincronizado (${planAtivos.length} registros ativos)`);
+
+    // Confirmação: lê do banco o que foi realmente gravado (fonte da Vercel).
+    for (const mes of mesesPlanilha) {
+      const gravados = await db
+        .select({
+          mes: planejamentoMensal.mes,
+          codigoArtigo: planejamentoMensal.codigoArtigo,
+          qtdTeares: planejamentoMensal.qtdTeares,
+        })
+        .from(planejamentoMensal)
+        .where(eq(planejamentoMensal.mes, mes))
+        .orderBy(asc(planejamentoMensal.codigoArtigo));
+
+      console.log(`\n[CONFIRMAÇÃO DB] ${mes} - ${gravados.length} registro(s) no Neon:`);
+      for (const row of gravados) {
+        console.log(`  - ${row.codigoArtigo}: ${row.qtdTeares} teares`);
+      }
+    }
   } finally {
     await client.end({ timeout: 5 });
   }
