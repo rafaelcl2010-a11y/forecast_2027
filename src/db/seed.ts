@@ -204,6 +204,7 @@ async function main() {
         consumoUrdumeKgM: toNumber(r['consumo_urdume_kg_m']),
         fioTramaTipo: toText(r['fio_trama_tipo']),
         consumoTramaKgM: toNumber(r['consumo_trama_kg_m']),
+        gramatura: toNumber(r['gramatura'] ?? r['Gramatura'] ?? r['GRAMATURA']),
         perdaPrevistaPct: toNumber(r['perda_prevista_pct']),
       };
     })
@@ -255,6 +256,7 @@ async function main() {
             consumoUrdumeKgM: sql`excluded.consumo_urdume_kg_m`,
             fioTramaTipo: sql`excluded.fio_trama_tipo`,
             consumoTramaKgM: sql`excluded.consumo_trama_kg_m`,
+            gramatura: sql`excluded.gramatura`,
             perdaPrevistaPct: sql`excluded.perda_prevista_pct`,
           },
         });

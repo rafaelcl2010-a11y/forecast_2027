@@ -8,6 +8,7 @@ import {
   Download,
   Gauge,
   Package,
+  Printer,
   SlidersHorizontal,
   Weight,
 } from 'lucide-react';
@@ -251,6 +252,137 @@ export function Dashboard({ meses, data }: DashboardProps) {
     setMensagem('CSV gerado com os dados exibidos na tela.');
   }, [resumo, data.mes, temSimulacao]);
 
+  const exportarPdf = useCallback(() => {
+    const esc = (valor: unknown) =>
+      String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const linhas = resumo.itens
+      .map(
+        (item) => `
+        <tr>
+          <td>${esc(item.codigoArtigo)}</td>
+          <td>${esc(item.nomeArtigo ?? '')}</td>
+          <td class="num">${esc(fmtInt(item.qtdTeares))}</td>
+          <td class="num">${esc(item.diasOperacao ?? '')}</td>
+          <td class="num">${esc(fmtDec(item.horasNominaisTear, 3))}</td>
+          <td class="num">${esc(fmtDec(item.horasNominaisTotal, 1))}</td>
+          <td class="num">${esc(fmtDec(item.horasSetupTotal, 1))}</td>
+          <td class="num">${esc(fmtDec(item.horasTrabalhadas, 1))}</td>
+          <td class="num">${esc(fmtPct(item.eficienciaPrevistaPct, 1))}</td>
+          <td class="num">${esc(fmtInt(item.pontosPrevistos))}</td>
+          <td class="num">${esc(fmtInt(item.metrosPrevistos))}</td>
+          <td class="num">${esc(fmtDec(item.consumoUrdumeKg, 1))}</td>
+          <td class="num">${esc(fmtDec(item.consumoTramaKg, 1))}</td>
+          <td class="num">${esc(fmtDec(item.consumoTotalFioKg, 1))}</td>
+        </tr>`,
+      )
+      .join('');
+
+    const consumoFios = resumo.consumoPorTipoFio
+      .map(
+        (item) => `
+        <tr>
+          <td>Fio ${esc(item.tipoFio)}</td>
+          <td>${esc(item.origem === 'urdume' ? 'Urdume' : 'Trama')}</td>
+          <td class="num">${esc(fmtDec(item.consumoKg, 1))} kg</td>
+        </tr>`,
+      )
+      .join('');
+
+    const titulo = `Forecast da Tecelagem - ${fmtMes(data.mes)}${temSimulacao ? ' (cenário simulado)' : ''}`;
+    const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(titulo)}</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 24px; color: #111; font-size: 11px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 16px; color: #555; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+    .kpi { border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px; }
+    .kpi .label { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi .value { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .kpi .detail { font-size: 10px; color: #555; margin-top: 4px; }
+    h2 { font-size: 14px; margin: 18px 0 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border: 1px solid #d9d9d9; padding: 5px 6px; vertical-align: top; }
+    th { background: #f5f5f5; text-align: left; font-size: 10px; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    tfoot td { font-weight: 700; background: #fafafa; }
+    .foot { margin-top: 14px; color: #666; font-size: 10px; }
+    @media print { body { margin: 10mm; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+  <h1>${esc(titulo)}</h1>
+  <p class="sub">Escala seg–sex, 18h35/dia (18,583 h) · Capacidade ${esc(fmtInt(resumo.capacidadeTotalTeares))} teares · Gerado em ${esc(new Date().toLocaleString('pt-BR'))}</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Produção prevista</div><div class="value">${esc(fmtInt(resumo.totalMetrosPrevistos))} m</div><div class="detail">${esc(fmtInt(resumo.totalPontosPrevistos))} pontos</div></div>
+    <div class="kpi"><div class="label">Teares alocados</div><div class="value">${esc(fmtInt(resumo.tearesAlocados))} / ${esc(fmtInt(resumo.capacidadeTotalTeares))}</div><div class="detail">Ocupação ${esc(fmtPct(resumo.ocupacaoCapacidadePct, 1))}</div></div>
+    <div class="kpi"><div class="label">Horas trabalhadas</div><div class="value">${esc(fmtDec(resumo.totalHorasTrabalhadas, 1))} h</div><div class="detail">Nominais ${esc(fmtDec(resumo.totalHorasNominais, 1))} h · Setup ${esc(fmtDec(resumo.totalHorasSetup, 1))} h</div></div>
+    <div class="kpi"><div class="label">Consumo total de fios</div><div class="value">${esc(fmtDec(resumo.totalConsumoFioKg, 1))} kg</div><div class="detail">Urdume ${esc(fmtDec(resumo.totalConsumoUrdumeKg, 1))} kg · Trama ${esc(fmtDec(resumo.totalConsumoTramaKg, 1))} kg</div></div>
+  </div>
+
+  <h2>Detalhamento por artigo</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th><th>Artigo</th><th class="num">Teares</th><th class="num">Dias</th><th class="num">h/dia</th><th class="num">h nominais</th><th class="num">Setup</th><th class="num">h trab.</th><th class="num">Efic.</th><th class="num">Pontos</th><th class="num">Metros</th><th class="num">Urdume kg</th><th class="num">Trama kg</th><th class="num">Total kg</th>
+      </tr>
+    </thead>
+    <tbody>${linhas || '<tr><td colspan="14">Nenhum item.</td></tr>'}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">TOTAL</td>
+        <td class="num">${esc(fmtInt(resumo.tearesAlocados))}</td>
+        <td class="num"></td>
+        <td class="num"></td>
+        <td class="num">${esc(fmtDec(resumo.totalHorasNominais, 1))}</td>
+        <td class="num">${esc(fmtDec(resumo.totalHorasSetup, 1))}</td>
+        <td class="num">${esc(fmtDec(resumo.totalHorasTrabalhadas, 1))}</td>
+        <td class="num">${esc(fmtPct(resumo.eficienciaMediaPonderadaPorPontosPct, 1))}</td>
+        <td class="num">${esc(fmtInt(resumo.totalPontosPrevistos))}</td>
+        <td class="num">${esc(fmtInt(resumo.totalMetrosPrevistos))}</td>
+        <td class="num">${esc(fmtDec(resumo.totalConsumoUrdumeKg, 1))}</td>
+        <td class="num">${esc(fmtDec(resumo.totalConsumoTramaKg, 1))}</td>
+        <td class="num">${esc(fmtDec(resumo.totalConsumoFioKg, 1))}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <h2>Consumo por tipo de fio</h2>
+  <table>
+    <thead><tr><th>Tipo de fio</th><th>Origem</th><th class="num">Consumo total</th></tr></thead>
+    <tbody>${consumoFios || '<tr><td colspan="3">Nenhum consumo.</td></tr>'}</tbody>
+  </table>
+
+  <p class="foot">Fonte: dados exibidos no dashboard (Neon/Postgres)${temSimulacao ? ' · Este PDF reflete um cenário simulado, não salvo no banco.' : ''}.</p>
+</body>
+</html>`;
+
+    const janela = window.open('', '_blank');
+    if (!janela) {
+      setMensagem('Não foi possível abrir a janela de impressão. Permita pop-ups para exportar em PDF.');
+      return;
+    }
+    janela.document.open();
+    janela.document.write(html);
+    janela.document.close();
+    janela.focus();
+    // Dá tempo do conteúdo renderizar antes de imprimir.
+    setTimeout(() => {
+      janela.print();
+    }, 250);
+
+    setMensagem('PDF preparado. Use "Salvar como PDF" na janela de impressão.');
+  }, [resumo, data.mes, temSimulacao]);
+
   const saldo = resumo.saldoTeares;
   const situacaoTeares =
     saldo > 0
@@ -338,6 +470,10 @@ export function Dashboard({ meses, data }: DashboardProps) {
           <Button type="button" variant="outline" className="h-10" onClick={exportarCsv}>
             <Download aria-hidden="true" />
             Exportar CSV
+          </Button>
+          <Button type="button" variant="outline" className="h-10" onClick={exportarPdf}>
+            <Printer aria-hidden="true" />
+            Exportar PDF
           </Button>
         </div>
       </header>

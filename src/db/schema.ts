@@ -16,6 +16,7 @@ export const fichaTecnica = pgTable('ficha_tecnica', {
   consumoUrdumeKgM: numeric('consumo_urdume_kg_m', { mode: 'number' }),
   fioTramaTipo: text('fio_trama_tipo'),
   consumoTramaKgM: numeric('consumo_trama_kg_m', { mode: 'number' }),
+  gramatura: numeric('gramatura', { mode: 'number' }),
   perdaPrevistaPct: numeric('perda_prevista_pct', { mode: 'number' }),
 });
 
